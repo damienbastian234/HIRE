@@ -296,7 +296,6 @@ export default function Intelligence() {
   const analyze = async () => {
     if (busy || extracting) return  // prevent overlapping requests
     setTitleError('')
-    if (!form.title.trim()) { setTitleError('Job title is required to run analysis.'); return }
     if (!resume.trim())     { setError('Please provide resume text.'); return }
 
     abortRef.current?.abort()
@@ -306,7 +305,7 @@ export default function Intelligence() {
     setBusy(true)
     setError('')
     try {
-      const jobReq = buildJobRequirement(form)
+      const jobReq = form.title.trim() ? buildJobRequirement(form) : undefined
       // Pass the signal so the fetch is cancelled if the user resets or navigates away.
       const r = await api.analyze(resume, jobReq, signal)
       // Guard against stale response after an abort — don't overwrite newer state.
@@ -348,10 +347,10 @@ export default function Intelligence() {
             onDragLeave={() => setDragging(false)}
             onDrop={onDrop}
           >
-            <input id="resume-file" type="file" accept=".pdf,.doc,.docx" onChange={onChoose} />
+            <input id="resume-file" type="file" accept=".pdf,.docx" onChange={onChoose} />
             <FileText size={25} />
             <strong>{extracting ? 'Reading your resume…' : filename}</strong>
-            <span>Drag &amp; drop a PDF, DOC, or DOCX here</span>
+            <span>Drag &amp; drop a PDF or DOCX here</span>
             <label htmlFor="resume-file" className="file-button" style={{ pointerEvents: extracting ? 'none' : 'auto' }}>
               {extracting ? 'Extracting…' : 'Choose file'}
             </label>
@@ -378,10 +377,10 @@ export default function Intelligence() {
             </button>
           </div>
 
-          <Section title="Role details" defaultOpen badge="required">
+          <Section title="Role details" defaultOpen badge="optional">
             <div className="form-grid">
               <label className="full-span">
-                Job title *
+                Job title
                 <input
                   value={form.title}
                   placeholder="e.g. Product Designer"

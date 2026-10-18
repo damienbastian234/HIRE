@@ -98,6 +98,19 @@ export type Analysis = {
     certifications: { name?: string; organization?: string; completion_date?: string }[]
     languages:      string[]
   }
+  personal_info_intelligence: {
+    provided_fields: string[]
+    missing_fields: string[]
+    provided_field_count: number
+  } | null
+  education_intelligence: {
+    highest_qualification?: string | null
+    degrees: string[]
+    fields_of_study: string[]
+    institutions: string[]
+    academic_performance: string[]
+    education_count: number
+  } | null
   skill_intelligence: {
     categories:       { name: string; skills: string[]; confidence: number }[]
     metrics: {
@@ -107,7 +120,7 @@ export type Analysis = {
     gaps:             { missing_categories: string[]; recommendations: string[] }
     normalized_skills: string[]
     duplicate_skills:  string[]
-  }
+  } | null
   experience_intelligence: {
     timeline: { entries: TimelineEntry[] }
     metrics: {
@@ -123,7 +136,22 @@ export type Analysis = {
       job_change_count: number; longest_tenure_months?: number
     }
     seniority_level: string
-  }
+  } | null
+  project_intelligence: {
+    project_count: number
+    project_names: string[]
+    technologies: string[]
+  } | null
+  certification_intelligence: {
+    certification_count: number
+    certification_names: string[]
+    issuing_organizations: string[]
+    most_recent_certification?: string | null
+  } | null
+  language_intelligence: {
+    language_count: number
+    languages: string[]
+  } | null
   candidate_matching: {
     skill_match: {
       matched_required_skills: string[]; missing_required_skills: string[]
@@ -143,7 +171,8 @@ export type Analysis = {
     }
     recommendation: string
     confidence:     number
-  }
+  } | null
+  engine_errors: Record<string, string>
 }
 
 // ─── Auth Store ───────────────────────────────────────────────────────────────
@@ -321,12 +350,12 @@ export const api = {
   // ── Resume Intelligence ───────────────────────────────────────────────────
   analyze: (
     resume_text: string,
-    job_requirement: JobRequirement,
+    job_requirement?: JobRequirement,
     signal?: AbortSignal,
   ) =>
     request<{ success: boolean; message: string; data: Analysis }>(
       '/resume/analyze',
-      { method: 'POST', body: JSON.stringify({ resume_text, job_requirement }) },
+      { method: 'POST', body: JSON.stringify({ resume_text, ...(job_requirement ? { job_requirement } : {}) }) },
       true,
       signal,
     ),

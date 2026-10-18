@@ -15,7 +15,7 @@ from app.ai.engines.candidate_matching import CandidateMatchingEngine
 from app.ai.engines.experience_intelligence import ExperienceIntelligenceEngine
 from app.ai.engines.resume_intelligence import ResumeIntelligenceEngine
 from app.ai.engines.skill_intelligence import SkillIntelligenceEngine
-from app.ai.exceptions import ContextValidationException, EngineExecutionException
+from app.ai.exceptions import EngineExecutionException
 from app.ai.registry import EngineRegistry
 from app.ai.result import IntelligenceResult
 from app.ai.workflows.resume_analysis_workflow import run_resume_analysis
@@ -152,36 +152,56 @@ class _FailingSkillIntelligenceEngine(BaseEngine):
         raise EngineExecutionException("Simulated skill intelligence failure.")
 
 
-def test_engine_failure_propagates_as_existing_ai_exception(
+def test_engine_failure_produces_partial_result_with_error(
     sample_resume_text, sample_job_requirement
 ):
+    """When one independent engine fails, the workflow must still return
+    results from succeeded engines and record the failure in
+    engine_errors — not propagate the exception."""
     registry = EngineRegistry()
     registry.register(ResumeIntelligenceEngine())
     registry.register(_FailingSkillIntelligenceEngine())
     registry.register(ExperienceIntelligenceEngine())
     registry.register(CandidateMatchingEngine())
 
-    with pytest.raises(EngineExecutionException):
-        run_async(
-            run_resume_analysis(
-                resume_text=sample_resume_text,
-                job_requirement=sample_job_requirement,
-                registry=registry,
-            )
+    result = run_async(
+        run_resume_analysis(
+            resume_text=sample_resume_text,
+            job_requirement=sample_job_requirement,
+            registry=registry,
         )
+    )
+
+    assert isinstance(result, ResumeAnalysisData)
+    # The failing engine's output should be None.
+    assert result.skill_intelligence is None
+    # Its failure should be recorded.
+    assert "skill_intelligence" in result.engine_errors
+    # Other engines should still have produced their outputs.
+    assert isinstance(result.experience_intelligence, ExperienceIntelligence)
+    assert isinstance(result.candidate_matching, CandidateMatching)
 
 
-def test_invalid_job_requirement_type_propagates_context_validation_exception(
+def test_invalid_job_requirement_type_records_matching_error(
     sample_resume_text,
 ):
-    """Passing something that isn't a JobRequirement instance must surface
-    the existing ContextValidationException from CandidateMatchingEngine,
-    not a new/duplicated validation error."""
-    with pytest.raises(ContextValidationException):
-        run_async(
-            run_resume_analysis(
-                resume_text=sample_resume_text,
-                job_requirement="not-a-job-requirement",  # type: ignore[arg-type]
-                registry=make_registry(),
-            )
+    """Passing something that isn't a JobRequirement instance must cause
+    the matching engine to fail, but the failure should be captured in
+    engine_errors rather than propagated as an exception — the seven
+    intelligence engines should still produce their outputs."""
+    result = run_async(
+        run_resume_analysis(
+            resume_text=sample_resume_text,
+            job_requirement="not-a-job-requirement",  # type: ignore[arg-type]
+            registry=make_registry(),
         )
+    )
+
+    assert isinstance(result, ResumeAnalysisData)
+    # Matching should have failed.
+    assert result.candidate_matching is None
+    assert "candidate_matching" in result.engine_errors
+    # Intelligence engines should still succeed (using default 4-engine
+    # registry means only skill/experience are registered, but any
+    # registered intelligence engine should produce output).
+    assert result.candidate_profile is not None

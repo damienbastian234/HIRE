@@ -73,7 +73,18 @@ async def extract_resume(
         else:  # .docx
             from docx import Document
             document = Document(BytesIO(content))
-            text = "\n".join(paragraph.text for paragraph in document.paragraphs)
+            parts: list[str] = []
+            for paragraph in document.paragraphs:
+                if paragraph.text.strip():
+                    parts.append(paragraph.text)
+            for table in document.tables:
+                for row in table.rows:
+                    row_text = " | ".join(
+                        cell.text for cell in row.cells if cell.text.strip()
+                    )
+                    if row_text.strip():
+                        parts.append(row_text)
+            text = "\n".join(parts)
 
     except HTTPException:
         raise
@@ -107,10 +118,11 @@ async def analyze_resume(
     _current_user: dict = Depends(get_current_user),
 ) -> SuccessResponse[ResumeAnalysisData]:
     """
-    Analyze resume text against a job requirement.  Requires authentication.
+    Analyze resume text and optionally match against a job requirement.
 
-    Runs the full Resume → Skill → Experience → Candidate Matching pipeline
-    and returns the aggregated result.
+    Requires authentication.  Runs the full candidate intelligence
+    pipeline.  When a job requirement is supplied, candidate matching
+    is also performed.
     """
     result = await run_resume_analysis(
         resume_text=payload.resume_text,

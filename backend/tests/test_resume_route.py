@@ -47,13 +47,18 @@ def test_analyze_without_token_returns_401(client, sample_resume_text, sample_jo
 # the AI engine runs, so no live AI credentials are needed.
 # ---------------------------------------------------------------------------
 
-def test_missing_job_requirement_field_returns_422(client, candidate_token, sample_resume_text):
+def test_missing_job_requirement_runs_resume_only_analysis(client, candidate_token, sample_resume_text):
+    """Omitting job_requirement is now valid — the API performs
+    resume-only analysis without candidate matching."""
     response = client.post(
         ENDPOINT,
         json={"resume_text": sample_resume_text},
         headers=_auth(candidate_token),
     )
-    assert response.status_code == 422
+    assert response.status_code == 200
+    data = response.json()["data"]
+    assert data["candidate_profile"] is not None
+    assert data["candidate_matching"] is None
 
 
 def test_malformed_job_requirement_returns_422(client, candidate_token, sample_resume_text):

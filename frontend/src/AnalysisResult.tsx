@@ -59,79 +59,104 @@ function MeetsBadge({ meets }: { meets: boolean }) {
 function TabOverview({
   result, jobTitle, jobCompany,
 }: { result: Analysis; jobTitle?: string; jobCompany?: string }) {
-  const { overall_score, recommendation, confidence, skill_match } = result.candidate_matching
-  const score = clamp(Math.round(overall_score.overall_score))
-  const recColor: Record<string, string> = {
-    'Strong Match': '#2d6a57', 'Good Match': '#4a8c72',
-    'Possible Match': '#b07e30', 'Weak Match': '#c05840', 'Not Recommended': '#8b2020',
-  }
+  const cm = result.candidate_matching
+  const si = result.skill_intelligence
+  const ei = result.experience_intelligence
+
   return (
     <div className="tab-overview">
 
-      {/* ── Recommended job title header ── */}
-      {jobTitle && (
-        <div className="analyzed-job-banner">
-          <div className="analyzed-job-label">RECOMMENDED JOB MATCH</div>
-          <div className="analyzed-job-title">{jobTitle}</div>
-          {jobCompany && <div className="analyzed-job-company">at {jobCompany}</div>}
+      {cm ? (
+        <>
+          {/* ── Recommended job title header ── */}
+          {jobTitle && (
+            <div className="analyzed-job-banner">
+              <div className="analyzed-job-label">RECOMMENDED JOB MATCH</div>
+              <div className="analyzed-job-title">{jobTitle}</div>
+              {jobCompany && <div className="analyzed-job-company">at {jobCompany}</div>}
+            </div>
+          )}
+
+          <div className="score-panel">
+            <div>
+              <p className="eyebrow">OVERALL MATCH</p>
+              <h2>{clamp(Math.round(cm.overall_score.overall_score))}<small>/100</small></h2>
+              <span className="recommendation-badge" style={{
+                background: ({
+                  'Strong Match': '#2d6a57', 'Good Match': '#4a8c72',
+                  'Possible Match': '#b07e30', 'Weak Match': '#c05840', 'Not Recommended': '#8b2020',
+                } as Record<string, string>)[cm.recommendation] ?? 'var(--green)',
+              }}>
+                {cm.recommendation}
+              </span>
+            </div>
+            <div className="score-ring" style={{ '--score': `${clamp(Math.round(cm.overall_score.overall_score)) * 3.6}deg` } as React.CSSProperties}>
+              <span>{clamp(Math.round(cm.overall_score.overall_score))}%</span>
+            </div>
+          </div>
+        </>
+      ) : (
+        <div className="panel" style={{ padding: 24, textAlign: 'center' }}>
+          <p className="eyebrow">RESUME ANALYSIS</p>
+          <p style={{ color: 'var(--muted)', margin: '8px 0 0' }}>
+            Add a job requirement to see match scores and recommendations.
+          </p>
         </div>
       )}
 
-      <div className="score-panel">
-        <div>
-          <p className="eyebrow">OVERALL MATCH</p>
-          <h2>{score}<small>/100</small></h2>
-          <span className="recommendation-badge" style={{ background: recColor[recommendation] ?? 'var(--green)' }}>
-            {recommendation}
-          </span>
-        </div>
-        <div className="score-ring" style={{ '--score': `${score * 3.6}deg` } as React.CSSProperties}>
-          <span>{score}%</span>
-        </div>
-      </div>
-
       <div className="result-grid">
-        <div className="mini-result">
-          <span>Skills detected</span>
-          <strong>{result.skill_intelligence.metrics.total_skills}</strong>
-          <small>{result.skill_intelligence.metrics.technical_skill_count} technical</small>
-        </div>
-        <div className="mini-result">
-          <span>Experience</span>
-          <strong>{result.experience_intelligence.metrics.total_experience_years}y</strong>
-          <small>{result.experience_intelligence.seniority_level} level</small>
-        </div>
-        <div className="mini-result">
-          <span>Confidence</span>
-          <strong>{clamp(Math.round(confidence))}%</strong>
-          <small>Analysis confidence</small>
-        </div>
-      </div>
-      <div className="panel score-breakdown">
-        <p className="eyebrow" style={{ marginBottom: 18 }}>SCORE BREAKDOWN</p>
-        <ScoreBar label="Skills"     value={overall_score.skill_score}      />
-        <ScoreBar label="Experience" value={overall_score.experience_score} color="#4a8c72" />
-        <ScoreBar label="Education"  value={overall_score.education_score}  color="#8abba5" />
-      </div>
-      <div className="panel result-detail">
-        <div className="panel-heading">
-          <h3>Skill snapshot</h3>
-          <span className="pill green">{skill_match.matched_required_skills.length} required matched</span>
-        </div>
-        {skill_match.matched_required_skills.length > 0 ? (
-          <div className="tag-list">
-            {skill_match.matched_required_skills.map(s => <span key={s}><Check size={12} />{s}</span>)}
+        {si && (
+          <div className="mini-result">
+            <span>Skills detected</span>
+            <strong>{si.metrics.total_skills}</strong>
+            <small>{si.metrics.technical_skill_count} technical</small>
           </div>
-        ) : <EmptyState message="No required skills matched." />}
-        {skill_match.missing_required_skills.length > 0 && (
-          <>
-            <h4 style={{ marginTop: 20 }}>Worth developing</h4>
-            <div className="tag-list warning">
-              {skill_match.missing_required_skills.map(s => <span key={s}><X size={12} />{s}</span>)}
-            </div>
-          </>
+        )}
+        {ei && (
+          <div className="mini-result">
+            <span>Experience</span>
+            <strong>{ei.metrics.total_experience_years}y</strong>
+            <small>{ei.seniority_level} level</small>
+          </div>
+        )}
+        {cm && (
+          <div className="mini-result">
+            <span>Confidence</span>
+            <strong>{clamp(Math.round(cm.confidence))}%</strong>
+            <small>Analysis confidence</small>
+          </div>
         )}
       </div>
+
+      {cm && (
+        <>
+          <div className="panel score-breakdown">
+            <p className="eyebrow" style={{ marginBottom: 18 }}>SCORE BREAKDOWN</p>
+            <ScoreBar label="Skills"     value={cm.overall_score.skill_score}      />
+            <ScoreBar label="Experience" value={cm.overall_score.experience_score} color="#4a8c72" />
+            <ScoreBar label="Education"  value={cm.overall_score.education_score}  color="#8abba5" />
+          </div>
+          <div className="panel result-detail">
+            <div className="panel-heading">
+              <h3>Skill snapshot</h3>
+              <span className="pill green">{cm.skill_match.matched_required_skills.length} required matched</span>
+            </div>
+            {cm.skill_match.matched_required_skills.length > 0 ? (
+              <div className="tag-list">
+                {cm.skill_match.matched_required_skills.map(s => <span key={s}><Check size={12} />{s}</span>)}
+              </div>
+            ) : <EmptyState message="No required skills matched." />}
+            {cm.skill_match.missing_required_skills.length > 0 && (
+              <>
+                <h4 style={{ marginTop: 20 }}>Worth developing</h4>
+                <div className="tag-list warning">
+                  {cm.skill_match.missing_required_skills.map(s => <span key={s}><X size={12} />{s}</span>)}
+                </div>
+              </>
+            )}
+          </div>
+        </>
+      )}
     </div>
   )
 }
@@ -260,6 +285,7 @@ function TabProfile({ result }: { result: Analysis }) {
 // ─── Tab: Skills ──────────────────────────────────────────────────────────────
 function TabSkills({ result }: { result: Analysis }) {
   const si = result.skill_intelligence
+  if (!si) return <EmptyState message="Skill analysis is unavailable." />
   return (
     <div className="tab-skills">
       <div className="result-grid" style={{ marginBottom: 14 }}>
@@ -317,6 +343,7 @@ function TabSkills({ result }: { result: Analysis }) {
 // ─── Tab: Experience ──────────────────────────────────────────────────────────
 function TabExperience({ result }: { result: Analysis }) {
   const ei = result.experience_intelligence
+  if (!ei) return <EmptyState message="Experience analysis is unavailable." />
   const m  = ei.metrics
   return (
     <div className="tab-experience">
@@ -420,6 +447,7 @@ function TabExperience({ result }: { result: Analysis }) {
 // ─── Tab: Match ───────────────────────────────────────────────────────────────
 function TabMatch({ result }: { result: Analysis }) {
   const cm = result.candidate_matching
+  if (!cm) return <EmptyState message="Job matching is unavailable." />
   return (
     <div className="tab-match">
       <div className="panel" style={{ marginBottom: 14 }}>
@@ -468,7 +496,7 @@ export default function AnalysisResult({ result, jobTitle, jobCompany }: Analysi
     { id: 'profile',     label: 'Profile',     icon: <User     size={14}/> },
     { id: 'skills',      label: 'Skills',      icon: <Check    size={14}/> },
     { id: 'experience',  label: 'Experience',  icon: <Briefcase size={14}/> },
-    { id: 'match',       label: 'Job Match',   icon: <TrendingUp size={14}/> },
+    ...(result.candidate_matching ? [{ id: 'match' as Tab, label: 'Job Match', icon: <TrendingUp size={14}/> }] : []),
   ]
   return (
     <section className="analysis-results">
